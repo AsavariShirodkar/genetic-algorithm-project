@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Knapsack · GA vs Brute Force</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap');
+
+  :root {
+    --bg:     #0a0a0f;
+    --panel:  #111118;
+    --border: #1e1e2e;
+    --ga:     #00ffb3;
+    --bf:     #ff6b6b;
+    --gold:   #ffd166;
+    --purple: #a78bfa;
+    --text:   #e0e0f0;
+    --muted:  #5a5a7a;
+    --danger: #ff3e6c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ─────────────────────────────────────────── */
+  header {
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--ga); }
+  .sub  { font-size: 0.55rem; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; }
+  .sep  { flex: 1; min-width: 8px; }
+
+  .pill {
+    background: var(--border); border-radius: 4px; padding: 4px 10px;
+    font-size: 0.68rem; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 68px;
+  }
+  .pill span { color: var(--muted); font-size: 0.52rem; }
+  .pill.ga  { color: var(--ga); }
+  .pill.bf  { color: var(--bf); }
+  .pill.cmp { color: var(--gold); }
+
+  .mode-sw { display: flex; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .mbtn {
+    padding: 6px 13px; font-family: 'Space Mono', monospace; font-size: 0.58rem;
+    text-transform: uppercase; letter-spacing: 1px; cursor: pointer; border: none;
+    background: transparent; color: var(--muted); transition: all 0.18s; font-weight: 700;
+    white-space: nowrap;
+  }
+  .mbtn.a-ga   { background: rgba(0,255,179,.14); color: var(--ga); }
+  .mbtn.a-bf   { background: rgba(255,107,107,.14); color: var(--bf); }
+  .mbtn.a-race { background: rgba(255,209,102,.14); color: var(--gold); }
+
+  .ind { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .ind-ga { background: var(--ga); }
+  .ind-bf { background: var(--bf); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+  .pulsing { animation: pulse 0.9s infinite; }
+
+  /* ── Layout ─────────────────────────────────────────── */
+  main { display: grid; grid-template-columns: 272px 1fr 262px; flex: 1; overflow: hidden; }
+
+  .panel {
+    background: var(--panel); border-right: 1px solid var(--border);
+    overflow-y: auto; padding: 15px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .panel:last-child { border-right: none; border-left: 1px solid var(--border); }
+
+  .slbl { font-size: 0.55rem; text-transform: uppercase; letter-spacing: 3px; color: var(--muted); margin-bottom: 4px; }
+  .divider { height: 1px; background: var(--border); }
+
+  /* ── Items ──────────────────────────────────────────── */
+  .items-grid { display: flex; flex-direction: column; gap: 5px; }
+  .item-row {
+    display: grid; grid-template-columns: 1fr 50px 50px 20px;
+    align-items: center; gap: 5px; background: #16161f;
+    border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; transition: border-color 0.15s;
+  }
+  .item-row:hover { border-color: var(--ga); }
+  .iname { font-family: 'Syne', sans-serif; font-size: 0.68rem; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+  .ifield { display: flex; flex-direction: column; gap: 1px; }
+  .ifield label { font-size: 0.48rem; color: var(--muted); }
+  .ifield input {
+    background: #0e0e16; border: 1px solid var(--border); border-radius: 3px;
+    color: var(--text); font-family: 'Space Mono', monospace; font-size: 0.62rem; width: 100%; padding: 2px 4px;
+  }
+  .ifield input:focus { outline: none; border-color: var(--ga); }
+  .irem {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 3px; cursor: pointer; font-size: 0.68rem; width: 19px; height: 19px;
+    display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .irem:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* ── Params ──────────────────────────────────────────── */
+  .pgroup { display: flex; flex-direction: column; gap: 8px; }
+  .prow { display: flex; flex-direction: column; gap: 2px; }
+  .prow label { font-size: 0.55rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; display: flex; justify-content: space-between; }
+  .prow label span { color: var(--ga); }
+  .prow input[type=range] { width: 100%; accent-color: var(--ga); }
+
+  /* ── Buttons ──────────────────────────────────────────── */
+  .btn {
+    font-family: 'Space Mono', monospace; font-size: 0.62rem; border-radius: 5px;
+    padding: 7px 12px; cursor: pointer; border: 1px solid; transition: all 0.15s;
+    text-transform: uppercase; letter-spacing: 1px; font-weight: 700;
+  }
+  .btn-ga   { background: var(--ga);   border-color: var(--ga);   color: #000; }
+  .btn-ga:hover { background: #00e6a0; }
+  .btn-bf   { background: var(--bf);   border-color: var(--bf);   color: #000; }
+  .btn-bf:hover { background: #ff5252; }
+  .btn-race { background: var(--gold); border-color: var(--gold); color: #000; }
+  .btn-race:hover { background: #ffca2c; }
+  .btn-out  { background: transparent; border-color: var(--border); color: var(--muted); }
+  .btn-out:hover { border-color: var(--danger); color: var(--danger); }
+  .btn-ghost { background: transparent; border-color: var(--border); color: var(--text); font-size: 0.58rem; }
+  .btn-ghost:hover { border-color: var(--ga); color: var(--ga); }
+  .btn:disabled { opacity: 0.33; cursor: not-allowed; pointer-events: none; }
+
+  /* ── Viz ──────────────────────────────────────────────── */
+  .viz-panel { background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
+  .viz-tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+    background: var(--panel); padding: 0 14px; overflow-x: auto; flex-shrink: 0;
+  }
+  .vtab {
+    padding: 10px 14px; font-size: 0.56rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.15s; white-space: nowrap;
+  }
+  .vtab.active { color: var(--ga); border-bottom-color: var(--ga); }
+  .vtab:hover:not(.active) { color: var(--text); }
+
+  .vcontent { flex: 1; padding: 15px; overflow: auto; display: flex; flex-direction: column; gap: 12px; }
+
+  /* ── GA Population ───────────────────────────────────── */
+  .pop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 6px; }
+  .chrom { background: #111118; border: 1px solid var(--border); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .chrom.best  { border-color: var(--ga);   background: rgba(0,255,179,.04); }
+  .chrom.elite { border-color: var(--gold); }
+  .cbits { display: flex; gap: 2px; flex-wrap: wrap; }
+  .bit {
+    width: 16px; height: 16px; border-radius: 3px;
+    font-size: 0.52rem; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; transition: background 0.25s;
+  }
+  .bit.on  { background: var(--ga);   color: #000; }
+  .bit.off { background: #1e1e2e; color: var(--muted); }
+  .cfit { font-size: 0.6rem; color: var(--ga); display: flex; justify-content: space-between; }
+  .cfit .wt { color: var(--gold); }
+  .cfit .ow { color: var(--danger); }
+
+  /* ── Brute Force Viz ─────────────────────────────────── */
+  .bf-stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
+  .bf-stat { background: #111118; border: 1px solid var(--border); border-radius: 6px; padding: 10px; text-align: center; }
+  .bf-stat .bsv { font-family: 'Syne',sans-serif; font-weight: 800; font-size: 1.1rem; }
+  .bf-stat .bsl { font-size: 0.52rem; color: var(--muted); margin-top: 2px; }
+
+  .bf-progress-wrap { height: 10px; background: var(--border); border-radius: 5px; overflow: hidden; position: relative; }
+  .bf-progress-bar {
+    height: 100%; border-radius: 5px; width: 0%;
+    transition: width 0.05s;
+    background: linear-gradient(90deg, var(--bf), #ff9a9a);
+  }
+  .bf-progress-label { font-size: 0.58rem; color: var(--muted); margin-top: 4px; text-align: center; }
+
+  .bf-subset-stream {
+    background: #0e0e16; border: 1px solid var(--border); border-radius: 5px;
+    padding: 8px; font-size: 0.56rem; height: 220px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .bfs-row { display: flex; gap: 8px; align-items: center; padding: 2px 0; border-bottom: 1px solid #1e1e2e11; }
+  .bfs-row.new-best { color: var(--ga); background: rgba(0,255,179,.06); border-radius: 3px; padding: 2px 4px; }
+  .bfs-idx  { color: var(--muted); min-width: 52px; font-size: 0.52rem; }
+  .bfs-bits { display: flex; gap: 2px; }
+  .bsb { width: 13px; height: 13px; border-radius: 2px; font-size: 0.48rem; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  .bsb.on  { background: var(--bf); color: #000; }
+  .bsb.off { background: #1e1e2e; color: var(--muted); }
+  .bfs-val  { color: var(--text); min-width: 28px; }
+  .bfs-wt   { color: var(--gold); min-width: 28px; }
+  .bfs-tag  { font-size: 0.48rem; padding: 1px 5px; border-radius: 10px; background: rgba(0,255,179,.2); color: var(--ga); font-weight: 700; }
+  .bfs-over { font-size: 0.48rem; padding: 1px 5px; border-radius: 10px; background: rgba(255,62,108,.2); color: var(--danger); }
+
+  /* ── WARNING for large n ─────────────────────────────── */
+  .bf-warn {
+    background: rgba(255,107,107,.08); border: 1px solid rgba(255,107,107,.3);
+    border-radius: 6px; padding: 12px; font-size: 0.62rem; color: var(--bf);
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .bf-warn b { color: var(--bf); }
+
+  /* ── Comparison ──────────────────────────────────────── */
+  .cmp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cmp-card {
+    background: #111118; border: 1px solid var(--border); border-radius: 8px;
+    padding: 13px; display: flex; flex-direction: column; gap: 9px;
+  }
+  .cmp-card.ga-card { border-color: rgba(0,255,179,.35); }
+  .cmp-card.bf-card { border-color: rgba(255,107,107,.35); }
+  .cmp-card.winner  { box-shadow: 0 0 18px rgba(255,209,102,.12); border-color: var(--gold); }
+  .ctitle { font-family: 'Syne', sans-serif; font-size: 0.8rem; font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+  .mbadge { font-size: 0.48rem; padding: 2px 7px; border-radius: 20px; font-family: 'Space Mono', monospace; font-weight: 700; }
+  .mbga { background: rgba(0,255,179,.18); color: var(--ga); }
+  .mbbf { background: rgba(255,107,107,.18); color: var(--bf); }
+  .cval { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; text-align: center; padding: 10px; border-radius: 6px; }
+  .cval-ga { color: var(--ga); background: rgba(0,255,179,.07); }
+  .cval-bf { color: var(--bf); background: rgba(255,107,107,.07); }
+  .cstat { display: flex; justify-content: space-between; font-size: 0.58rem; padding: 3px 0; border-bottom: 1px solid var(--border); }
+  .cstat:last-child { border-bottom: none; }
+  .csl { color: var(--muted); }
+  .cmp-summary {
+    margin-top: 4px; background: #16161f; border: 1px solid var(--border); border-radius: 7px;
+    padding: 12px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; text-align: center;
+  }
+  .csb-label { font-size: 0.52rem; color: var(--muted); margin-bottom: 4px; }
+  .csb-val   { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; }
+
+  /* ── Chart ──────────────────────────────────────────── */
+  canvas { border-radius: 7px; background: #111118; border: 1px solid var(--border); width: 100%; }
+
+  /* ── Right panel ─────────────────────────────────────── */
+  .sack { background: #16161f; border: 2px solid var(--border); border-radius: 7px; padding: 11px; text-align: center; position: relative; overflow: hidden; height: 72px; }
+  .sack-fill { position: absolute; bottom: 0; left: 0; right: 0; transition: height .6s cubic-bezier(.34,1.56,.64,1); }
+  .sack-fill.ga { background: linear-gradient(180deg,rgba(0,255,179,.15),rgba(0,255,179,.45)); }
+  .sack-fill.bf { background: linear-gradient(180deg,rgba(255,107,107,.15),rgba(255,107,107,.45)); }
+  .sack-txt { position: relative; z-index:1; font-family: 'Syne',sans-serif; font-weight: 800; font-size: 1.3rem; }
+  .sack-sub { font-size: 0.54rem; color: var(--muted); margin-top: 2px; position: relative; z-index:1; }
+
+  .trow { display: flex; gap: 6px; margin-top: 6px; }
+  .tcard { flex:1; background: #16161f; border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px; }
+  .tclbl { font-size: 0.5rem; color: var(--muted); }
+  .tcval { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1rem; margin-top: 2px; }
+
+  .sol-items { display: flex; flex-direction: column; gap: 4px; }
+  .sol-item { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 4px; border: 1px solid var(--border); background: #16161f; font-size: 0.58rem; transition: all .25s; }
+  .sol-item.inc-ga   { border-color: var(--ga);   background: rgba(0,255,179,.07); }
+  .sol-item.inc-bf   { border-color: var(--bf);   background: rgba(255,107,107,.07); }
+  .sol-item.inc-both { border-color: var(--gold); background: rgba(255,209,102,.07); }
+  .sname { font-family: 'Syne', sans-serif; font-weight: 700; flex: 1; font-size: 0.62rem; }
+  .stags { display: flex; gap: 2px; }
+  .tag { font-size: 0.46rem; padding: 1px 5px; border-radius: 10px; font-weight: 700; }
+  .tga { background: rgba(0,255,179,.18); color: var(--ga); }
+  .tbf { background: rgba(255,107,107,.18); color: var(--bf); }
+
+  /* ── Status bar ──────────────────────────────────────── */
+  .sbar { padding: 5px 16px; border-top: 1px solid var(--border); background: var(--panel); display: flex; gap: 16px; font-size: 0.58rem; color: var(--muted); flex-wrap: wrap; flex-shrink: 0; }
+  .si { display: flex; gap: 4px; }
+  .sv { color: var(--ga); }
+  .sv-bf { color: var(--bf); }
+
+  /* ── Log ─────────────────────────────────────────────── */
+  .logbox { background: #0e0e16; border: 1px solid var(--border); border-radius: 5px; padding: 9px; font-size: 0.56rem; max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .le { display: flex; gap: 6px; }
+
+  /* ── Complexity badge ────────────────────────────────── */
+  .cx-row { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .cx-card { background: #16161f; border: 1px solid var(--border); border-radius: 6px; padding: 9px; text-align: center; }
+  .cx-lbl { font-size: 0.5rem; color: var(--muted); margin-bottom: 3px; }
+  .cx-val { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 0.85rem; }
+
+  .badge { font-size: 0.48rem; padding: 1px 5px; border-radius: 10px; font-weight: 700; text-transform: uppercase; }
+  .b-best  { background: rgba(0,255,179,.22); color: var(--ga); }
+  .b-elite { background: rgba(255,209,102,.22); color: var(--gold); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ════════════════════════════════════════════ -->
+<header>
+  <div>
+    <div class="logo">🧬 Knapsack Solver</div>
+    <div class="sub">Genetic Algorithm vs Brute Force</div>
+  </div>
+  <div class="sep"></div>
+
+  <div class="mode-sw">
+    <button class="mbtn a-ga"   id="mb-ga"   onclick="setMode('ga')">🧬 GA Only</button>
+    <button class="mbtn"        id="mb-bf"   onclick="setMode('bf')">💥 Brute Force</button>
+    <button class="mbtn"        id="mb-race" onclick="setMode('race')">⚡ Race!</button>
+  </div>
+
+  <div class="pill ga"><span>Generation</span><span id="h-gen">0</span></div>
+  <div class="pill ga"><span>GA Best</span><span id="h-ga-val">—</span></div>
+  <div class="pill bf"><span>BF Best</span><span id="h-bf-val">—</span></div>
+  <div class="pill ga"><span>GA Time</span><span id="h-ga-t">—</span></div>
+  <div class="pill bf"><span>BF Time</span><span id="h-bf-t">—</span></div>
+  <div style="display:flex;gap:5px;align-items:center">
+    <span class="ind ind-ga pulsing" id="ind-ga" style="display:none"></span>
+    <span class="ind ind-bf pulsing" id="ind-bf" style="display:none"></span>
+  </div>
+</header>
+
+<!-- ══ MAIN ══════════════════════════════════════════════ -->
+<main>
+
+  <!-- LEFT PANEL -->
+  <div class="panel">
+    <div>
+      <div class="slbl">Items (n = <span id="n-count">10</span>)</div>
+      <div class="items-grid" id="items-list"></div>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap">
+      <button class="btn btn-ghost" onclick="addItem()">+ Add</button>
+      <button class="btn btn-ghost" onclick="resetItems()">↺ Reset</button>
+    </div>
+
+    <!-- BF warning -->
+    <div class="bf-warn" id="bf-warn" style="display:none">
+      <b>⚠ Brute Force Warning</b>
+      <div>With <span id="warn-n">?</span> items, there are <b id="warn-2n">?</b> subsets to check.</div>
+      <div id="warn-msg"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="slbl">GA Parameters</div>
+      <div class="pgroup">
+        <div class="prow"><label>Capacity <span id="l-cap">50</span></label>
+          <input type="range" id="p-cap" min="10" max="150" value="50" oninput="document.getElementById('l-cap').textContent=this.value;resetAll()"></div>
+        <div class="prow"><label>Population <span id="l-pop">20</span></label>
+          <input type="range" id="p-pop" min="6" max="50" value="20" oninput="document.getElementById('l-pop').textContent=this.value"></div>
+        <div class="prow"><label>Generations <span id="l-gen">60</span></label>
+          <input type="range" id="p-gen" min="10" max="200" value="60" oninput="document.getElementById('l-gen').textContent=this.value"></div>
+        <div class="prow"><label>Crossover <span id="l-cx">0.80</span></label>
+          <input type="range" id="p-cx" min="0.1" max="1" step="0.05" value="0.8" oninput="document.getElementById('l-cx').textContent=parseFloat(this.value).toFixed(2)"></div>
+        <div class="prow"><label>Mutation <span id="l-mut">0.05</span></label>
+          <input type="range" id="p-mut" min="0.01" max="0.5" step="0.01" value="0.05" oninput="document.getElementById('l-mut').textContent=parseFloat(this.value).toFixed(2)"></div>
+        <div class="prow"><label>Elite Size <span id="l-el">2</span></label>
+          <input type="range" id="p-el" min="1" max="8" value="2" oninput="document.getElementById('l-el').textContent=this.value"></div>
+        <div class="prow"><label>Speed ms/gen <span id="l-spd">100</span></label>
+          <input type="range" id="p-spd" min="10" max="600" step="10" value="100" oninput="document.getElementById('l-spd').textContent=this.value"></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto">
+      <div style="display:flex;gap:5px;flex-wrap:wrap" id="ctrl-ga">
+        <button class="btn btn-ga"  id="btn-ga-run" onclick="toggleGA()">▶ Run GA</button>
+        <button class="btn btn-out" onclick="stepGA()">Step</button>
+        <button class="btn btn-out" onclick="resetGA()">Reset</button>
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap" id="ctrl-bf">
+        <button class="btn btn-bf"  id="btn-bf-run" onclick="runBF()">💥 Run BF</button>
+        <button class="btn btn-out" id="btn-bf-stop" onclick="stopBF()" style="display:none">⏹ Stop</button>
+        <button class="btn btn-out" onclick="resetBF()">Reset</button>
+      </div>
+      <div id="ctrl-race" style="display:none;flex-direction:column;gap:5px">
+        <button class="btn btn-race" style="width:100%" onclick="runRace()">⚡ Start Race!</button>
+        <button class="btn btn-out"  style="width:100%" onclick="resetAll()">Reset All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER VIZ -->
+  <div class="viz-panel">
+    <div class="viz-tabs">
+      <div class="vtab active" onclick="switchTab('pop',this)">GA Population</div>
+      <div class="vtab" onclick="switchTab('bf',this)">💥 BF Progress</div>
+      <div class="vtab" onclick="switchTab('cmp',this)">⚡ Compare</div>
+      <div class="vtab" onclick="switchTab('chart',this)">Fitness Chart</div>
+      <div class="vtab" onclick="switchTab('log',this)">Log</div>
+    </div>
+
+    <!-- GA Population -->
+    <div class="vcontent" id="tab-pop">
+      <div id="pop-grid" class="pop-grid"></div>
+    </div>
+
+    <!-- BF Progress -->
+    <div class="vcontent" id="tab-bf" style="display:none">
+      <div class="bf-stats-row">
+        <div class="bf-stat"><div class="bsv" id="bfs-checked" style="color:var(--bf)">0</div><div class="bsl">Subsets Checked</div></div>
+        <div class="bf-stat"><div class="bsv" id="bfs-total"   style="color:var(--muted)">—</div><div class="bsl">Total Subsets (2ⁿ)</div></div>
+        <div class="bf-stat"><div class="bsv" id="bfs-best"    style="color:var(--ga)">0</div><div class="bsl">Best Value Found</div></div>
+        <div class="bf-stat"><div class="bsv" id="bfs-improv"  style="color:var(--gold)">0</div><div class="bsl">Improvements</div></div>
+      </div>
+      <div class="bf-progress-wrap">
+        <div class="bf-progress-bar" id="bf-prog-bar"></div>
+      </div>
+      <div class="bf-progress-label" id="bf-prog-lbl">Waiting…</div>
+      <div class="bf-subset-stream" id="bf-stream">
+        <div style="color:var(--muted);padding:10px 0;text-align:center">Subset enumeration will appear here…</div>
+      </div>
+    </div>
+
+    <!-- Comparison -->
+    <div class="vcontent" id="tab-cmp" style="display:none">
+      <div id="cmp-content">
+        <div style="color:var(--muted);font-size:0.7rem;text-align:center;padding:40px">Run both GA and Brute Force to see the comparison.</div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="vcontent" id="tab-chart" style="display:none">
+      <canvas id="chart" height="300"></canvas>
+    </div>
+
+    <!-- Log -->
+    <div class="vcontent" id="tab-log" style="display:none">
+      <div class="logbox" id="logbox"></div>
+    </div>
+
+    <div class="sbar">
+      <div class="si">GA Gen: <span class="sv" id="sb-gen">0</span></div>
+      <div class="si">GA Avg: <span class="sv" id="sb-avg">—</span></div>
+      <div class="si">BF Checked: <span class="sv-bf" id="sb-bfc">—</span></div>
+      <div class="si">BF / Total: <span class="sv-bf" id="sb-bft">—</span></div>
+      <div class="si">Stagnation: <span class="sv" id="sb-stag">0</span></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel">
+
+    <div>
+      <div class="slbl" style="color:var(--ga)">🧬 GA Best</div>
+      <div class="sack">
+        <div class="sack-fill ga" id="ga-fill" style="height:0%"></div>
+        <div class="sack-txt" style="color:var(--ga)" id="ga-big">0</div>
+        <div class="sack-sub" id="ga-sub">value · 0/50 weight</div>
+      </div>
+      <div class="trow">
+        <div class="tcard"><div class="tclbl">Time</div><div class="tcval" style="color:var(--ga)" id="ga-tcard">—</div></div>
+        <div class="tcard"><div class="tclbl">Complexity</div><div class="tcval" style="color:var(--ga);font-size:0.78rem">O(G·P·N)</div></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="slbl" style="color:var(--bf)">💥 Brute Force Best</div>
+      <div class="sack">
+        <div class="sack-fill bf" id="bf-fill" style="height:0%"></div>
+        <div class="sack-txt" style="color:var(--bf)" id="bf-big">0</div>
+        <div class="sack-sub" id="bf-sub">value · 0/50 weight</div>
+      </div>
+      <div class="trow">
+        <div class="tcard"><div class="tclbl">Time</div><div class="tcval" style="color:var(--bf)" id="bf-tcard">—</div></div>
+        <div class="tcard"><div class="tclbl">Complexity</div><div class="tcval" style="color:var(--bf);font-size:0.78rem">O(2ⁿ)</div></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="slbl">Items Selected</div>
+      <div class="sol-items" id="sol-items"></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="slbl">Why BF is Slow</div>
+      <div style="font-size:0.58rem;color:var(--muted);line-height:1.75;display:flex;flex-direction:column;gap:3px">
+        <div>n=10 → <span style="color:var(--text)">1,024</span> subsets</div>
+        <div>n=15 → <span style="color:var(--gold)">32,768</span> subsets</div>
+        <div>n=20 → <span style="color:var(--bf)">1,048,576</span> subsets</div>
+        <div>n=25 → <span style="color:var(--danger)">33,554,432</span> subsets</div>
+        <div>n=30 → <span style="color:var(--danger)">1,073,741,824</span> subsets</div>
+        <div style="margin-top:4px">GA solves all of these in <span style="color:var(--ga)">seconds</span>.</div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ══ JAVASCRIPT ════════════════════════════════════════ -->
+<script>
+// ════════════════════════ DATA ═══════════════════════════
+const DEF = [
+  {icon:'💻',name:'Laptop',   w:8, v:15},
+  {icon:'📷',name:'Camera',  w:3, v:9},
+  {icon:'📚',name:'Books',   w:6, v:7},
+  {icon:'🎒',name:'Backpack',w:2, v:4},
+  {icon:'🔦',name:'Torch',   w:1, v:3},
+  {icon:'⛺',name:'Tent',    w:10,v:13},
+  {icon:'🍫',name:'Food',    w:4, v:8},
+  {icon:'💊',name:'Med Kit', w:2, v:10},
+  {icon:'🗺️',name:'Map',    w:1, v:5},
+  {icon:'🔋',name:'Battery', w:3, v:6},
+];
+let items = DEF.map(x=>({...x}));
+let mode = 'ga';
+
+// GA state
+let pop=[], gen=0, bestC=null, fitHist={b:[],a:[]};
+let gaRunning=false, gaTimer=null, stag=0, prevBest=0;
+let gaT0=null, gaMs=0;
+
+// BF state
+let bfRunning=false, bfWorker=null;
+let bfBest=null, bfSel=null, bfChecked=0, bfTotal=0, bfMs=0, bfImprov=0;
+let bfT0=null, bfDone=false;
+
+// ════════════════════════ MODE ════════════════════════════
+function setMode(m){
+  mode=m;
+  ['ga','bf','race'].forEach(id=>{
+    document.getElementById('mb-'+id).className='mbtn'+(id===m?' a-'+id:'');
+  });
+  document.getElementById('ctrl-ga').style.display   = (m==='ga')  ? 'flex':'none';
+  document.getElementById('ctrl-bf').style.display   = (m==='bf')  ? 'flex':'none';
+  document.getElementById('ctrl-race').style.display = (m==='race')? 'flex':'none';
+  updateBFWarn();
+}
+
+// ════════════════════════ ITEMS ══════════════════════════
+function renderItems(){
+  const n=items.length;
+  document.getElementById('n-count').textContent=n;
+  document.getElementById('items-list').innerHTML=items.map((it,i)=>`
+    <div class="item-row">
+      <div class="iname">${it.icon} ${it.name}</div>
+      <div class="ifield"><label>Wt</label>
+        <input type="number" min="1" max="99" value="${it.w}" oninput="items[${i}].w=+this.value;resetAll()"></div>
+      <div class="ifield"><label>Val</label>
+        <input type="number" min="1" max="99" value="${it.v}" oninput="items[${i}].v=+this.value;resetAll()"></div>
+      <button class="irem" onclick="removeItem(${i})">✕</button>
+    </div>`).join('');
+  updateBFWarn();
+}
+
+function addItem(){
+  const ic=['🎮','🎸','🏔️','🔭','🎨','📱','🎵','🧪','🧲','🔮','🎯','🧸'];
+  items.push({icon:ic[items.length%ic.length],name:`Item ${items.length+1}`,w:Math.ceil(Math.random()*8)+1,v:Math.ceil(Math.random()*12)+2});
+  renderItems();resetAll();
+}
+function removeItem(i){if(items.length<=2)return;items.splice(i,1);renderItems();resetAll();}
+function resetItems(){items=DEF.map(x=>({...x}));renderItems();resetAll();}
+
+function updateBFWarn(){
+  const n=items.length, total=Math.pow(2,n);
+  const warnEl=document.getElementById('bf-warn');
+  document.getElementById('warn-n').textContent=n;
+  document.getElementById('warn-2n').textContent=total.toLocaleString();
+  let msg='', show=false;
+  if(n<=16){ msg=`✅ Manageable — will complete quickly.`; show=true; }
+  else if(n<=20){ msg=`⚠ Slow — may take a few seconds.`; show=true; }
+  else if(n<=24){ msg=`🐢 Very slow — this is why GA exists!`; show=true; }
+  else { msg=`🚫 ${total.toLocaleString()} subsets — estimated time: forever. GA solves this instantly.`; show=true; }
+  document.getElementById('warn-msg').textContent=msg;
+  warnEl.style.display=show?'flex':'none';
+}
+
+// ════════════════════════ PARAMS ═════════════════════════
+function P(){
+  return{
+    cap:  +document.getElementById('p-cap').value,
+    popSz:+document.getElementById('p-pop').value,
+    maxG: +document.getElementById('p-gen').value,
+    cx:   +document.getElementById('p-cx').value,
+    mut:  +document.getElementById('p-mut').value,
+    el:   +document.getElementById('p-el').value,
+    spd:  +document.getElementById('p-spd').value,
+  };
+}
+function fmt(ms){if(ms<0.01)return'<0.01 ms';if(ms<1000)return ms.toFixed(2)+' ms';if(ms<60000)return(ms/1000).toFixed(2)+' s';return(ms/60000).toFixed(1)+' min';}
+
+// ════════════════════════ GA CORE ════════════════════════
+function rndC(){ return items.map(()=>Math.random()<0.5?1:0); }
+function evalC(g){
+  const cap=P().cap; let w=0,v=0;
+  items.forEach((it,i)=>{ if(g[i]){w+=it.w;v+=it.v;} });
+  return{fit:w>cap?0:v, weight:w, value:v, over:w>cap};
+}
+function tour(p,k=3){
+  let b=null;
+  for(let i=0;i<k;i++){const c=p[Math.floor(Math.random()*p.length)];if(!b||c.fit>b.fit)b=c;}
+  return b.genes.slice();
+}
+function xover(a,b,r){
+  if(Math.random()>r)return[a.slice(),b.slice()];
+  const pt=1+Math.floor(Math.random()*(items.length-1));
+  return[[...a.slice(0,pt),...b.slice(pt)],[...b.slice(0,pt),...a.slice(pt)]];
+}
+function mutate(g,r){ return g.map(x=>Math.random()<r?1-x:x); }
+function initPop(){
+  const{popSz}=P();
+  pop=Array.from({length:popSz},()=>{ const g=rndC(); return{genes:g,...evalC(g)}; });
+}
+function evolve(){
+  const{el,cx,mut,popSz,maxG}=P();
+  pop.sort((a,b)=>b.fit-a.fit);
+  const elites=pop.slice(0,el).map(c=>({...c,genes:c.genes.slice()}));
+  const next=[...elites];
+  while(next.length<popSz){
+    const[ca,cb]=xover(tour(pop),tour(pop),cx);
+    for(const ch of[ca,cb]) if(next.length<popSz){ const g=mutate(ch,mut); next.push({genes:g,...evalC(g)}); }
+  }
+  pop=next; gen++;
+  pop.sort((a,b)=>b.fit-a.fit);
+  if(!bestC||pop[0].fit>bestC.fit) bestC={...pop[0],genes:pop[0].genes.slice()};
+  const avg=pop.reduce((s,c)=>s+c.fit,0)/pop.length;
+  fitHist.b.push(pop[0].fit); fitHist.a.push(+avg.toFixed(2));
+  if(pop[0].fit===prevBest) stag++; else{stag=0;prevBest=pop[0].fit;}
+  gaMs=performance.now()-(gaT0||0);
+  updateGAUI();
+  if(gen>=maxG){ stopGA(); addLog('GA',gen,'✅ GA done',`Val=${bestC.fit} · ${fmt(gaMs)}`); updateCmp(); }
+}
+
+function toggleGA(){ if(gaRunning)stopGA(); else startGA(); }
+function startGA(){
+  if(!pop.length){ gaT0=performance.now(); initPop(); updateGAUI(); }
+  else if(!gaT0) gaT0=performance.now()-gaMs;
+  gaRunning=true;
+  document.getElementById('btn-ga-run').textContent='⏸ Pause';
+  document.getElementById('ind-ga').style.display='inline-block';
+  schedGA();
+}
+function schedGA(){ if(!gaRunning||gen>=P().maxG)return; gaTimer=setTimeout(()=>{evolve();schedGA();},P().spd); }
+function stopGA(){
+  gaRunning=false; clearTimeout(gaTimer);
+  document.getElementById('btn-ga-run').textContent='▶ Run GA';
+  document.getElementById('ind-ga').style.display='none';
+}
+function stepGA(){
+  stopGA();
+  if(!pop.length){ gaT0=performance.now(); initPop(); updateGAUI(); return; }
+  if(!gaT0) gaT0=performance.now();
+  evolve();
+}
+function resetGA(){
+  stopGA(); pop=[]; gen=0; bestC=null; fitHist={b:[],a:[]}; stag=0; prevBest=0; gaT0=null; gaMs=0;
+  document.getElementById('h-gen').textContent='0';
+  document.getElementById('h-ga-val').textContent='—';
+  document.getElementById('h-ga-t').textContent='—';
+  document.getElementById('ga-tcard').textContent='—';
+  document.getElementById('ga-big').textContent='0';
+  document.getElementById('ga-fill').style.height='0%';
+  document.getElementById('ga-sub').textContent='value · 0/'+P().cap+' weight';
+  document.getElementById('sb-gen').textContent='0';
+  document.getElementById('sb-avg').textContent='—';
+  document.getElementById('sb-stag').textContent='0';
+  document.getElementById('pop-grid').innerHTML='';
+  renderSolItems(); updateCmp(); drawChart();
+}
+
+function updateGAUI(){
+  const cap=P().cap;
+  document.getElementById('h-gen').textContent=gen;
+  document.getElementById('h-ga-val').textContent=bestC?bestC.fit:'—';
+  document.getElementById('h-ga-t').textContent=fmt(gaMs);
+  document.getElementById('ga-tcard').textContent=fmt(gaMs);
+  document.getElementById('sb-gen').textContent=gen;
+  document.getElementById('sb-avg').textContent=(pop.reduce((s,c)=>s+c.fit,0)/pop.length).toFixed(1);
+  document.getElementById('sb-stag').textContent=stag;
+  if(bestC){
+    document.getElementById('ga-big').textContent=bestC.value;
+    document.getElementById('ga-sub').textContent=`value · ${bestC.weight}/${cap} weight`;
+    document.getElementById('ga-fill').style.height=Math.min(100,bestC.weight/cap*100)+'%';
+  }
+  renderPop(); renderSolItems(); drawChart(); updateCmp();
+}
+function renderPop(){
+  const elSz=P().el;
+  document.getElementById('pop-grid').innerHTML=pop.slice(0,24).map((c,i)=>{
+    const isB=i===0&&c.fit>0, isE=i<elSz&&!isB;
+    return`<div class="chrom ${isB?'best':''} ${isE?'elite':''}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+        <span style="font-size:0.49rem;color:var(--muted)">Chr #${i+1}</span>
+        ${isB?'<span class="badge b-best">Best</span>':isE?'<span class="badge b-elite">Elite</span>':''}
+      </div>
+      <div class="cbits">${c.genes.map((g,j)=>`<div class="bit ${g?'on':'off'}" title="${items[j].name}">${g}</div>`).join('')}</div>
+      <div class="cfit"><span>V:${c.value}</span><span class="${c.over?'ow':'wt'}">W:${c.weight}${c.over?'⚠':''}</span><span>F:${c.fit}</span></div>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════ BRUTE FORCE ════════════════════
+// Uses a Web Worker via Blob to avoid freezing the UI
+function runBF(){
+  resetBFState();
+  const cap=P().cap, n=items.length, total=Math.pow(2,n);
+  bfTotal=total; bfT0=performance.now();
+
+  document.getElementById('btn-bf-run').disabled=true;
+  document.getElementById('btn-bf-stop').style.display='inline-flex';
+  document.getElementById('ind-bf').style.display='inline-block';
+  document.getElementById('bfs-total').textContent=total.toLocaleString();
+
+  const stream=document.getElementById('bf-stream');
+  stream.innerHTML='';
+
+  // BF in a worker so UI stays alive
+  const workerCode=`
+    self.onmessage=function(e){
+      const{items,cap,total}=e.data;
+      const n=items.length;
+      let bestVal=0, bestW=0, bestMask=0, improvements=0;
+      const BATCH=512;
+      for(let mask=0;mask<total;mask++){
+        let w=0,v=0;
+        for(let i=0;i<n;i++) if(mask>>i&1){w+=items[i].w;v+=items[i].v;}
+        const valid=w<=cap;
+        const isNew=valid&&v>bestVal;
+        if(isNew){bestVal=v;bestW=w;bestMask=mask;improvements++;}
+        if(mask%BATCH===BATCH-1||mask===total-1){
+          self.postMessage({checked:mask+1,total,bestVal,bestW,bestMask,improvements,lastMask:mask,lastV:v,lastW:w,lastValid:valid,isNew,done:mask===total-1});
+        }
+      }
+    };
+  `;
+  const blob=new Blob([workerCode],{type:'application/javascript'});
+  const url=URL.createObjectURL(blob);
+  bfWorker=new Worker(url);
+  bfRunning=true;
+  addLog('BF','—','💥 BF started',`${total.toLocaleString()} subsets to check`);
+
+  let lastStreamUpdate=0;
+  bfWorker.onmessage=function(e){
+    const d=e.data;
+    bfChecked=d.checked; bfImprov=d.improvements;
+    const pct=bfChecked/bfTotal*100;
+    bfMs=performance.now()-bfT0;
+
+    // Update header
+    document.getElementById('h-bf-t').textContent=fmt(bfMs);
+    document.getElementById('h-bf-val').textContent=d.bestVal;
+    document.getElementById('bfs-checked').textContent=bfChecked.toLocaleString();
+    document.getElementById('bfs-best').textContent=d.bestVal;
+    document.getElementById('bfs-improv').textContent=d.improvements;
+    document.getElementById('bf-prog-bar').style.width=pct+'%';
+    document.getElementById('bf-prog-lbl').textContent=`${bfChecked.toLocaleString()} / ${bfTotal.toLocaleString()} subsets (${pct.toFixed(1)}%) · ${fmt(bfMs)}`;
+    document.getElementById('sb-bfc').textContent=bfChecked.toLocaleString();
+    document.getElementById('sb-bft').textContent=`${bfTotal.toLocaleString()}`;
+
+    // Stream (throttle to keep UI fast)
+    const now=Date.now();
+    if(d.isNew||d.done||now-lastStreamUpdate>80){
+      lastStreamUpdate=now;
+      const row=document.createElement('div');
+      row.className='bfs-row'+(d.isNew?' new-best':'');
+      const bits=Array.from({length:items.length},(_,i)=>
+        `<div class="bsb ${(d.lastMask>>i&1)?'on':'off'}">${d.lastMask>>i&1}</div>`).join('');
+      row.innerHTML=`
+        <span class="bfs-idx">#${bfChecked.toLocaleString()}</span>
+        <span class="bfs-bits">${bits}</span>
+        <span class="bfs-val">V:${d.lastV}</span>
+        <span class="bfs-wt">W:${d.lastW}</span>
+        ${d.isNew?'<span class="bfs-tag">★ NEW BEST</span>':(!d.lastValid?'<span class="bfs-over">over</span>':'')}
+      `;
+      stream.appendChild(row);
+      if(stream.children.length>300) stream.removeChild(stream.children[0]);
+      stream.scrollTop=stream.scrollHeight;
+    }
+
+    // Update right panel live
+    const cap2=P().cap;
+    document.getElementById('bf-big').textContent=d.bestVal;
+    document.getElementById('bf-sub').textContent=`value · ${d.bestW}/${cap2} weight`;
+    document.getElementById('bf-fill').style.height=Math.min(100,d.bestW/cap2*100)+'%';
+    document.getElementById('bf-tcard').textContent=fmt(bfMs);
+
+    if(d.done){
+      bfRunning=false;
+      bfDone=true;
+      // Extract best selection
+      bfSel=Array.from({length:items.length},(_,i)=>d.bestMask>>i&1);
+      bfMs=performance.now()-bfT0;
+      document.getElementById('h-bf-t').textContent=fmt(bfMs);
+      document.getElementById('bf-tcard').textContent=fmt(bfMs);
+      document.getElementById('btn-bf-run').disabled=false;
+      document.getElementById('btn-bf-stop').style.display='none';
+      document.getElementById('ind-bf').style.display='none';
+      addLog('BF','—','✅ BF done',`Val=${d.bestVal} · ${fmt(bfMs)} · ${bfChecked.toLocaleString()} subsets`);
+      renderSolItems(); updateCmp();
+      URL.revokeObjectURL(url);
+    }
+  };
+  bfWorker.postMessage({items,cap,total});
+}
+
+function stopBF(){
+  if(bfWorker){ bfWorker.terminate(); bfWorker=null; }
+  bfRunning=false;
+  document.getElementById('btn-bf-run').disabled=false;
+  document.getElementById('btn-bf-stop').style.display='none';
+  document.getElementById('ind-bf').style.display='none';
+  addLog('BF','—','⏹ BF stopped',`Checked ${bfChecked.toLocaleString()}/${bfTotal.toLocaleString()}`);
+}
+
+function resetBFState(){
+  stopBF();
+  bfBest=null; bfSel=null; bfChecked=0; bfTotal=0; bfMs=0; bfImprov=0; bfT0=null; bfDone=false;
+  document.getElementById('h-bf-val').textContent='—';
+  document.getElementById('h-bf-t').textContent='—';
+  document.getElementById('bf-big').textContent='0';
+  document.getElementById('bf-fill').style.height='0%';
+  document.getElementById('bf-sub').textContent='value · 0/'+P().cap+' weight';
+  document.getElementById('bf-tcard').textContent='—';
+  document.getElementById('bfs-checked').textContent='0';
+  document.getElementById('bfs-total').textContent='—';
+  document.getElementById('bfs-best').textContent='0';
+  document.getElementById('bfs-improv').textContent='0';
+  document.getElementById('bf-prog-bar').style.width='0%';
+  document.getElementById('bf-prog-lbl').textContent='Waiting…';
+  document.getElementById('bf-stream').innerHTML='<div style="color:var(--muted);padding:10px 0;text-align:center">Subset enumeration will appear here…</div>';
+  document.getElementById('sb-bfc').textContent='—';
+  document.getElementById('sb-bft').textContent='—';
+}
+function resetBF(){ resetBFState(); renderSolItems(); updateCmp(); }
+
+// ════════════════════════ RACE ════════════════════════════
+function runRace(){
+  resetAll();
+  setTimeout(()=>{
+    // Start BF
+    runBF();
+    // Start GA immediately
+    gaT0=performance.now(); initPop(); updateGAUI();
+    gaRunning=true;
+    document.getElementById('ind-ga').style.display='inline-block';
+    schedGA();
+    addLog('RACE','—','⚡ Race started!','GA heuristic vs Brute Force O(2ⁿ)');
+    switchTab('cmp',document.querySelector('.vtab:nth-child(3)'));
+  },100);
+}
+
+// ════════════════════════ COMPARISON ═════════════════════
+function updateCmp(){
+  const cc=document.getElementById('cmp-content');
+  const gv=bestC?bestC.fit:null;
+  const bv=bfSel?bfSel.reduce((s,g,i)=>s+(g?items[i].v:0),0):null;
+  if(!gv&&!bv){
+    cc.innerHTML='<div style="color:var(--muted);font-size:0.7rem;text-align:center;padding:40px">Run both GA and Brute Force to see the comparison.</div>';
+    return;
+  }
+  const cap=P().cap;
+  const acc=gv&&bv?((gv/bv)*100).toFixed(1):'—';
+  const exact=gv&&bv&&gv===bv;
+  const bvW=bfSel?bfSel.reduce((s,g,i)=>s+(g?items[i].w:0),0):0;
+
+  // Speed comparison
+  let speedStr='—';
+  if(gaMs&&bfMs){
+    if(bfMs>gaMs){ const x=(bfMs/gaMs).toFixed(1); speedStr=`BF was ${x}× slower than GA`; }
+    else { const x=(gaMs/bfMs).toFixed(1); speedStr=`GA was ${x}× slower (n too small)`; }
+  }
+
+  cc.innerHTML=`
+    ${exact?'<div style="text-align:center;font-size:0.95rem;margin-bottom:8px">✨ GA found the exact optimal solution!</div>':''}
+    <div class="cmp-grid">
+      <div class="cmp-card ga-card ${exact?'winner':''}">
+        <div class="ctitle" style="color:var(--ga)">🧬 Genetic Algorithm <span class="mbadge mbga">Heuristic</span></div>
+        <div class="cval cval-ga">${gv!==null?gv:'—'}</div>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <div class="cstat"><span class="csl">Weight Used</span><span>${bestC?bestC.weight+'/'+cap:'—'}</span></div>
+          <div class="cstat"><span class="csl">Time</span><span style="color:var(--ga)">${gaMs?fmt(gaMs):'—'}</span></div>
+          <div class="cstat"><span class="csl">Generations</span><span>${gen}</span></div>
+          <div class="cstat"><span class="csl">Evals (G×P)</span><span>${(gen*P().popSz).toLocaleString()}</span></div>
+          <div class="cstat"><span class="csl">Accuracy vs BF</span><span style="color:${exact?'var(--ga)':'var(--gold)'}">${acc!=='—'?acc+'%':'—'}</span></div>
+          <div class="cstat"><span class="csl">Complexity</span><span>O(G · P · N)</span></div>
+          <div class="cstat"><span class="csl">Optimal guaranteed?</span><span>${exact?'✅ Yes (this run)':'⚠ Approx'}</span></div>
+        </div>
+        <div style="font-size:0.52rem;color:var(--muted);margin-top:4px">Items: ${bestC?items.filter((_,i)=>bestC.genes[i]).map(x=>x.icon).join(''):'—'}</div>
+      </div>
+      <div class="cmp-card bf-card">
+        <div class="ctitle" style="color:var(--bf)">💥 Brute Force <span class="mbadge mbbf">Exact / O(2ⁿ)</span></div>
+        <div class="cval cval-bf">${bv!==null?bv:'—'}</div>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <div class="cstat"><span class="csl">Weight Used</span><span>${bfSel?bvW+'/'+cap:'—'}</span></div>
+          <div class="cstat"><span class="csl">Time</span><span style="color:var(--bf)">${bfMs?fmt(bfMs):'—'}</span></div>
+          <div class="cstat"><span class="csl">Subsets Checked</span><span style="color:var(--bf)">${bfChecked.toLocaleString()}</span></div>
+          <div class="cstat"><span class="csl">Total Subsets (2ⁿ)</span><span>${bfTotal.toLocaleString()}</span></div>
+          <div class="cstat"><span class="csl">Improvements Found</span><span>${bfImprov}</span></div>
+          <div class="cstat"><span class="csl">Complexity</span><span style="color:var(--bf)">O(2ⁿ) — exponential!</span></div>
+          <div class="cstat"><span class="csl">Optimal guaranteed?</span><span>✅ Always</span></div>
+        </div>
+        <div style="font-size:0.52rem;color:var(--muted);margin-top:4px">Items: ${bfSel?items.filter((_,i)=>bfSel[i]).map(x=>x.icon).join(''):'—'}</div>
+      </div>
+    </div>
+    ${gv&&bv?`<div class="cmp-summary">
+      <div><div class="csb-label">Speed Difference</div>
+        <div class="csb-val" style="color:${bfMs>gaMs?'var(--ga)':'var(--muted)'};font-size:0.75rem">${speedStr}</div></div>
+      <div><div class="csb-label">GA Quality Gap</div>
+        <div class="csb-val" style="color:${exact?'var(--ga)':'var(--gold)'}">${exact?'0 pts':`${bv-gv} pts`}</div></div>
+      <div><div class="csb-label">GA Accuracy</div>
+        <div class="csb-val" style="color:${exact?'var(--ga)':'var(--gold)'}">${acc}%</div></div>
+    </div>`:''}
+    <div style="background:rgba(255,107,107,.06);border:1px solid rgba(255,107,107,.2);border-radius:6px;padding:11px;font-size:0.6rem;color:var(--muted);margin-top:2px;line-height:1.7">
+      <b style="color:var(--bf)">Key insight:</b> BF checked all <b style="color:var(--text)">${bfTotal.toLocaleString()}</b> subsets (2^${items.length}).
+      GA evaluated only <b style="color:var(--ga)">${(gen*P().popSz).toLocaleString()}</b> chromosomes (${((gen*P().popSz)/bfTotal*100).toFixed(4)}% of the search space)
+      and ${exact?'<b style="color:var(--ga)">still found the optimal answer</b>':'<b style="color:var(--gold)">found a near-optimal answer</b>'}.
+      At n=25, BF needs <b style="color:var(--bf)">33M+ checks</b> — GA still finishes in seconds.
+    </div>`;
+}
+
+// ════════════════════════ SOL ITEMS ══════════════════════
+function renderSolItems(){
+  document.getElementById('sol-items').innerHTML=items.map((it,i)=>{
+    const gi=bestC&&bestC.genes[i]===1;
+    const bi=bfSel&&bfSel[i]===1;
+    const cls=(gi&&bi)?'inc-both':gi?'inc-ga':bi?'inc-bf':'';
+    return`<div class="sol-item ${cls}">
+      <span style="font-size:0.85rem">${it.icon}</span>
+      <span class="sname">${it.name}</span>
+      <span class="stags">${gi?'<span class="tag tga">GA</span>':''}${bi?'<span class="tag tbf">BF</span>':''}</span>
+      <span style="font-size:0.54rem;color:var(--muted)">W:${it.w} V:${it.v}</span>
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════ CHART ══════════════════════════
+function drawChart(){
+  const cv=document.getElementById('chart'),ctx=cv.getContext('2d');
+  const W=cv.offsetWidth||600,H=300;
+  cv.width=W; cv.height=H; ctx.clearRect(0,0,W,H);
+  const bh=fitHist.b, ah=fitHist.a;
+  if(bh.length<2) return;
+  const bfOptimal=bfSel?bfSel.reduce((s,g,i)=>s+(g?items[i].v:0),0):null;
+  const maxV=Math.max(...bh,bfOptimal||0,1);
+  const pad={l:36,r:14,t:22,b:28};
+  const cW=W-pad.l-pad.r, cH=H-pad.t-pad.b;
+  ctx.strokeStyle='#1e1e2e'; ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){
+    const y=pad.t+cH*(1-i/5);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();
+    ctx.fillStyle='#5a5a7a';ctx.font='9px Space Mono';ctx.fillText(Math.round(maxV*i/5),3,y+3);
+  }
+  for(let i=0;i<=5;i++){
+    const x=pad.l+cW*i/5;
+    ctx.beginPath();ctx.moveTo(x,pad.t);ctx.lineTo(x,H-pad.b);ctx.stroke();
+    ctx.fillStyle='#5a5a7a';ctx.fillText(Math.round(bh.length*i/5),x-5,H-pad.b+13);
+  }
+  const plotLine=(data,color,fill=false)=>{
+    if(data.length<2)return;
+    ctx.beginPath();
+    data.forEach((v,i)=>{const x=pad.l+(i/(data.length-1))*cW,y=pad.t+cH*(1-v/maxV);i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);});
+    if(fill){ctx.lineTo(pad.l+cW,H-pad.b);ctx.lineTo(pad.l,H-pad.b);ctx.closePath();ctx.fillStyle=color+'18';ctx.fill();}
+    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
+  };
+  plotLine(ah,'#ffd166',true);
+  plotLine(bh,'#00ffb3',true);
+  if(bfOptimal!==null){
+    const y=pad.t+cH*(1-bfOptimal/maxV);
+    ctx.save();ctx.setLineDash([6,3]);
+    ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);
+    ctx.strokeStyle='#ff6b6b';ctx.lineWidth=2;ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle='#ff6b6b';ctx.font='bold 9px Space Mono';
+    ctx.fillText(`BF Optimal: ${bfOptimal}`,pad.l+4,y-4);
+  }
+  let lx=pad.l;
+  [['#00ffb3','GA Best'],['#ffd166','GA Avg'],...(bfOptimal!==null?[['#ff6b6b','BF Optimal']]:[])]
+    .forEach(([c,l])=>{ctx.fillStyle=c;ctx.fillRect(lx,pad.t-12,10,3);ctx.fillStyle='#e0e0f0';ctx.font='9px Space Mono';ctx.fillText(l,lx+13,pad.t-8);lx+=l.length*6+20;});
+}
+
+// ════════════════════════ LOG ════════════════════════════
+function addLog(src,g,msg,detail=''){
+  const box=document.getElementById('logbox'),el=document.createElement('div');
+  el.className='le';
+  const col=src==='BF'?'var(--bf)':src==='RACE'?'var(--gold)':'var(--ga)';
+  el.innerHTML=`<span style="color:${col};min-width:46px">[${src}]</span><span style="color:var(--gold);min-width:30px">${g!=='—'?'G'+g:''}</span><span style="color:var(--muted)">${msg}</span><span style="color:var(--ga);margin-left:5px">${detail}</span>`;
+  box.appendChild(el); box.scrollTop=box.scrollHeight;
+}
+
+// ════════════════════════ TABS ════════════════════════════
+function switchTab(id,el){
+  document.querySelectorAll('.vtab').forEach(t=>t.classList.remove('active'));
+  if(el)el.classList.add('active');
+  ['pop','bf','cmp','chart','log'].forEach(t=>{ document.getElementById('tab-'+t).style.display='none'; });
+  document.getElementById('tab-'+id).style.display='flex';
+  if(id==='chart')drawChart();
+}
+
+// ════════════════════════ RESET ══════════════════════════
+function resetAll(){ resetGA(); resetBF(); }
+
+// ════════════════════════ INIT ════════════════════════════
+renderItems(); renderSolItems(); setMode('ga'); updateBFWarn();
+</script>
+</body>
+</html>
